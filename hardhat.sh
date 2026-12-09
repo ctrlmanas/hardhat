@@ -34,6 +34,24 @@ notify(){
   return 0
 }
 
+good(){
+  if [[ $# -lt 1 ]] ; then
+    warn "Undefined good called!!"
+    return 0
+  fi
+  ! $quiet && echo -e "[\033[32mGOOD\033[0m] $1" >&2
+  return 0
+}
+
+bad(){
+  if [[ $# -lt 1 ]] ; then
+    warn "Undefined bad called!!"
+    return 0
+  fi
+  ! $quiet && echo -e "[\033[31mBAD\033[0m] $1" >&2
+  return 0
+}
+
 askYN(){
   local resp=" "
   while [ "$resp" != "y" ] && [ "$resp" != "n" ] ; do
@@ -194,25 +212,77 @@ unAdminUser(){
 
 #TODO finish if alt script isnt everything that we need
 checkUserAccountValidity2(){
-  local validAdminUsers
-  local validRegularUsers #between valid regular and admin users, there should be all valid users.
-  local allValidUsers #combinations of validAdminUsers and validRegularUsers
-  local foundUsers #users that where found to be ON the system ALREADY
-  local usersToDelete #all users that are to be deleted
-  local usersToUnadmin #users that shouldn't have admin perms but do anyways some how
-  local usersToReadmin #users that SHOULD have admin, but dont for whatever reason
-  foundUsers="$(awk -F':' '{print $1}' <<< "$1")" #Baisically gets the info from psswd that was passed to $1, and makes it only usernames
+  IFS=$OLDDIFS
+  local validAdminUsers=""
+  local validRegularUsers="" #between valid regular and admin users, there should be all valid users.
+  local allValidUsers="" #combinations of validAdminUsers and validRegularUsers
+  local foundAdminUsers="" #all users found that are in the sudo group
+  local foundRegularUsers=""  #all users found that are not in the sudo group
+  local allFoundUsers="" #users that where found to be ON the system ALREADY
+  local usersToDelete="" #all users that are to be deleted
+  local usersToUnadmin="" #users that shouldn't have admin perms but do anyways some how
+  local usersToReadmin="" #users that SHOULD have admin, but dont for whatever reason
+  allFoundUsers="$(awk -F':' '{print $1}' <<< "$1")" #Baisically gets the info from psswd that was passed to $1, and makes it only usernames
   echo -e "[\033[96mQUESTION\033[0m] Enter all valid \033[34mADMIN\033[0m users seperated by a space ONLY. Enter '' to skip valid user check.   " >&2
-  read -ra validAdminUsers
+  read -r validAdminUsers
   echo -e "[\033[96mQUESTION\033[0m] Enter all valid \033[31mNON\033[34m-ADMIN\033[0m users seperated by a space ONLY. Enter '' to skip valid user check.   " >&2
-  read -ra validRegularUsers
-  allValidUsers="${validAdminUsers} ${validRegularUsers}"
-  local validUser #for the for loop only
-  #for validUser in $validAdminUsers ; do
-    #if [[ isSubInStr "$validUser" "$allUsers" && isSubInStr ]]; then
-    #  :
-    #fi
-  #done
+  read -r validRegularUsers
+  #create foundAdminUsers and foundRegularUsers lists
+  local user
+  for user in $allFoundUsers ; do
+    if id user | grep "27(sudo)" ; then 
+      $debug && notify "User $user is currently an admin! They are in group 27(sudo)."
+      foundAdminUsers="$foundAdminUsers $user"
+    else 
+      $debug && notify "User $user is an NOT currently admin! They are NOT in group 27(sudo)"
+      foundRegularUsers="$foundRegularUsers $user"
+    fi
+  done
+  #allValidUsers="${validAdminUsers[*]} ${validRegularUsers[*]}"
+  allValidUsers="$validAdminUsers $validRegularUsers"
+
+  #check that all valid admins exist where they should be
+  local adminUser #one item out of $validAdminUsers
+  for adminUser in $validAdminUsers ; do
+    if isSubInStr "$adminUser" "$foundRegularUsers" ; then
+      $debug && notify "Admin $adminUser was not admined in the system! Fixing now!"
+      reAdminUser "$adminUser"
+    elif ! ifSubInStr "$adminUser" "$allFoundUsers" ; then
+      $debug && notify "Admin $adminUser was NOT included as a user at all!"
+      warn "CREATE ADMIN $adminUser MANUALLY, THEY ARE NOT IN THE SYSTEM!"
+    elif isSubInStr "$adminUser" "$foundAdminUsers" ; then
+      $debug && good "Admin $adminUser was properlly marked as an admin in the system!"
+    fi
+  done
+
+  #check that all valid users exist where they should be
+  local regularUser
+  for regularUser in $validRegularUsers ; do 
+    if isSubInStr "$regularUser" "$foundAdminUsers" ; then
+      $debug && notify "User $regularUser WAS admined in the system! Fixing now!"
+      unAdminUser "$regularUser"
+    elif ! ifSubInStr "$regularUser" "$allFoundUsers" ; then
+      notify "User $regularUser was NOT included as a user at all!"
+      if ! $safeMode && askYN "Do you want to create the user $regularUser?" ; then
+        sudo addUser "regularUser"
+      fi
+      if $safeMode ; then
+        notify "Skipping user creation of $regularUser because safe mode is enabled!"
+      fi
+    elif isSubInStr "$regularUser" "$foundRegularUsers" ; then
+      $debug && good "Admin $regularUser was properlly marked as an user in the system!"
+    fi
+  done
+
+  #finally, check that all found users are valid
+  for user in $allFoundUsers ; do
+    if isSubInStr "$user" "$allValidUsers" ; then
+      $debug && good "User $user is valid!"
+    else
+      $debug && bad "User $user is INVALID!" 
+      sudo deluser "$user"
+    fi
+  done
 }
 
 
