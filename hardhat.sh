@@ -1,6 +1,8 @@
 #!/bin/bash
 # Hard Hat - hardening script for ubuntu/debian
 
+quiet=false
+
 # --- colors
 RED='\e[31m'
 GREEN='\e[32m'
@@ -9,25 +11,38 @@ RESET='\e[0m'
 
 # --- helpers
 info() {
-  echo -e "${GREEN}[+]${RESET} $1"
+  if [[ $# -lt 1 ]] ; then
+    warn "Undefined note called!!"
+  fi
+  ! $quiet && echo -e "[\033[35mNOTE\033[0m] $1" >&2
 }
 
 warn() {
-  echo -e "${YELLOW}[+]${RESET} $1"
+  if [ $# -lt 1 ] ; then
+    warn "Undefined warning called!!"
+  fi
+  echo -e "[\033[93mWARN\033[0m] $1" >&2
 }
 
 error() {
-   echo -e "${RED}[+]${RESET} $1"
+   if [ $# -lt 1 ] ; then
+    error "Unspecified Error!"
+  fi
+  echo -e "\033[31m[ERROR]\033[0m $1" >&2
 }
 
 # --- ask
 
 ask() {
-  read -rp "$1 [y/n] " answer
-  if [[ $answer == y || $answer == Y ]]; then
-    return 0
-  elif [[ $answer == n || $answer == N ]]; then
-    return 1
+  local resp=" "
+  while [ "$resp" != "y" ] && [ "$resp" != "n" ] ; do
+    echo -e -n "[\033[96mQUESTION\033[0m] $1 [Y/n] " >&2
+    read -r resp
+  done
+  if [ "$resp" = "y" ] ; then
+    true
+  else
+    false
   fi
 }
 
