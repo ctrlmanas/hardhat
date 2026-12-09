@@ -231,7 +231,8 @@ checkUserAccountValidity2(){
   read -r validRegularUsers
   #create foundAdminUsers and foundRegularUsers lists
   local user
-  for user in $allFoundUsers ; do
+  #for user in $allFoundUsers ; do
+  while read -r user ; do
     if id $user | grep "27(sudo)" ; then 
       $debug && notify "User $user is currently an admin! They are in group 27(sudo)."
       foundAdminUsers="$foundAdminUsers $user"
@@ -239,13 +240,14 @@ checkUserAccountValidity2(){
       $debug && notify "User $user is an NOT currently admin! They are NOT in group 27(sudo)"
       foundRegularUsers="$foundRegularUsers $user"
     fi
-  done
+  done <<< "$allFoundUsers"
   #allValidUsers="${validAdminUsers[*]} ${validRegularUsers[*]}"
   allValidUsers="$validAdminUsers $validRegularUsers"
 
   #check that all valid admins exist where they should be
   local adminUser #one item out of $validAdminUsers
-  for adminUser in $validAdminUsers ; do
+  #for adminUser in $validAdminUsers ; do
+  while read -r adminUser ; do
     if isSubInStr "$adminUser" "$foundRegularUsers" ; then
       $debug && notify "Admin $adminUser was not admined in the system! Fixing now!"
       reAdminUser "$adminUser"
@@ -255,11 +257,12 @@ checkUserAccountValidity2(){
     elif isSubInStr "$adminUser" "$foundAdminUsers" ; then
       $debug && good "Admin $adminUser was properlly marked as an admin in the system!"
     fi
-  done
+  done <<< "$validAdminUsers"
 
   #check that all valid users exist where they should be
   local regularUser
-  for regularUser in $validRegularUsers ; do 
+  #for regularUser in $validRegularUsers ; do 
+  while read -r regularUser ; do
     if isSubInStr "$regularUser" "$foundAdminUsers" ; then
       $debug && notify "User $regularUser WAS admined in the system! Fixing now!"
       unAdminUser "$regularUser"
@@ -274,17 +277,18 @@ checkUserAccountValidity2(){
     elif isSubInStr "$regularUser" "$foundRegularUsers" ; then
       $debug && good "Admin $regularUser was properlly marked as an user in the system!"
     fi
-  done
+  done <<< "$validRegularUsers"
 
   #finally, check that all found users are valid
-  for user in $allFoundUsers ; do
+  #for user in $allFoundUsers ; do
+  while read -r user ; do
     if isSubInStr "$user" "$allValidUsers" ; then
       $debug && good "User $user is valid!"
     else
       $debug && bad "User $user is INVALID!" 
       sudo deluser "$user"
     fi
-  done
+  done <<< "$allFoundUsers"
 }
 
 
