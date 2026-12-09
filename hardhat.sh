@@ -212,7 +212,7 @@ unAdminUser(){
 
 #TODO finish if alt script isnt everything that we need
 checkUserAccountValidity2(){
-  IFS=$OLDDIFS
+  IFS=' \t\n'
   local validAdminUsers=""
   local validRegularUsers="" #between valid regular and admin users, there should be all valid users.
   local allValidUsers="" #combinations of validAdminUsers and validRegularUsers
