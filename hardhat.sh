@@ -247,7 +247,7 @@ checkUserAccountValidity2(){
     if isSubInStr "$adminUser" "$foundRegularUsers" ; then
       $debug && notify "Admin $adminUser was not admined in the system! Fixing now!"
       reAdminUser "$adminUser"
-    elif ! ifSubInStr "$adminUser" "$allFoundUsers" ; then
+    elif ! isSubInStr "$adminUser" "$allFoundUsers" ; then
       $debug && notify "Admin $adminUser was NOT included as a user at all!"
       warn "CREATE ADMIN $adminUser MANUALLY, THEY ARE NOT IN THE SYSTEM!"
     elif isSubInStr "$adminUser" "$foundAdminUsers" ; then
@@ -261,7 +261,7 @@ checkUserAccountValidity2(){
     if isSubInStr "$regularUser" "$foundAdminUsers" ; then
       $debug && notify "User $regularUser WAS admined in the system! Fixing now!"
       unAdminUser "$regularUser"
-    elif ! ifSubInStr "$regularUser" "$allFoundUsers" ; then
+    elif ! isSubInStr "$regularUser" "$allFoundUsers" ; then
       notify "User $regularUser was NOT included as a user at all!"
       if ! $safeMode && askYN "Do you want to create the user $regularUser?" ; then
         sudo addUser "regularUser"
