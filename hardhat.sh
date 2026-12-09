@@ -109,11 +109,13 @@ processFlags(){
 #returns 0 if $1 appears in $2 AS A WORD, else return 1
 isSubInStr(){
   local check
-  for check in $2 ; do
-    if [ "$1" == "$check" ] ; then
+  while read -r line ; do
+    while read -r -d ' ' check ; do
+      if [ "$1" == "$check" ] ; then
       return 0
-    fi
-  done
+      fi
+    done <<< "$line"
+  done <<< "$1"
   return 1
 }
 
