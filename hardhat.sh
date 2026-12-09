@@ -230,7 +230,7 @@ checkUserAccountValidity2(){
   #create foundAdminUsers and foundRegularUsers lists
   local user
   for user in $allFoundUsers ; do
-    if id user | grep "27(sudo)" ; then 
+    if id $user | grep "27(sudo)" ; then 
       $debug && notify "User $user is currently an admin! They are in group 27(sudo)."
       foundAdminUsers="$foundAdminUsers $user"
     else 
