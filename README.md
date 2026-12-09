@@ -9,6 +9,7 @@ the checks come from going through a bunch of Cyberpatriot rounds and practice i
 
 - turns on firewall and keeps ssh open
 - installs updates
+- updates update source list automatically
 
 ill be adding more eventually but i wanna do these first
 
