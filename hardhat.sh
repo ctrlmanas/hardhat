@@ -16,7 +16,6 @@ error(){
   echo -e "\033[31m[ERROR]\033[0m $1" >&2
   return 0
 }
-
 warn(){
   if [ $# -lt 1 ] ; then
     warn "Undefined warning called!!"
@@ -242,6 +241,7 @@ removeUsers(){
    return 0
 }
 
+#TODO finish/check if possible
 changePasswords(){
   userAccounts="$1"
   local account
@@ -336,9 +336,6 @@ syncPackageSources(){
         ls /etc/apt/sources.list.d
         return 1
       fi
-
-      
-
     fi
   fi
 
@@ -358,9 +355,7 @@ main(){
   [ "$EUID" -ne 0 ] && notify "Program is \033[31mnot\033[0m being run as root. Expect many things such as user deletion and password management to not work!"
   
   checkDistroRules
-  
-  
-  
+
   local foundUserAccounts
   foundUserAccounts="$(getUserAccountInformation)"
   local unauthorizedUsers
@@ -372,9 +367,7 @@ main(){
   fi
 
   checkAndResolveFirewall
-
   syncPackageSources
-
   updates
 
   notify "Done!!"
