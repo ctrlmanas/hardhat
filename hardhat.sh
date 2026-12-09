@@ -234,7 +234,7 @@ checkUserAccountValidity2(){
   #create foundAdminUsers and foundRegularUsers lists
   local user
   while read -r user ; do
-    if id $user | grep "27(sudo)" ; then 
+    if id "$user" | grep "27(sudo)" ; then 
       $debug && notify "User $user is currently an admin! They are in group 27(sudo)."
       foundAdminUsers="$foundAdminUsers $user"
     else 
@@ -268,9 +268,9 @@ checkUserAccountValidity2(){
       unAdminUser "$regularUser"
     elif ! isSubInStr "$regularUser" "$allFoundUsers" ; then
       notify "User $regularUser was NOT included as a user at all!"
-      if ! $safeMode && askYN "Do you want to create the user $regularUser?" ; then
-        sudo addUser "regularUser"
-      fi
+      #if ! $safeMode && askYN "Do you want to create the user $regularUser?" ; then
+      #  sudo addUser "regularUser"
+      #fi
       if $safeMode ; then
         notify "Skipping user creation of $regularUser because safe mode is enabled!"
       fi
