@@ -223,6 +223,8 @@ checkUserAccountValidity2(){
   local usersToUnadmin="" #users that shouldn't have admin perms but do anyways some how
   local usersToReadmin="" #users that SHOULD have admin, but dont for whatever reason
   allFoundUsers="$(awk -F':' '{print $1}' <<< "$1")" #Baisically gets the info from psswd that was passed to $1, and makes it only usernames
+  $debug && warn "$allFoundUsers"
+  $debug && warn $allFoundUsers
   echo -e "[\033[96mQUESTION\033[0m] Enter all valid \033[34mADMIN\033[0m users seperated by a space ONLY. Enter '' to skip valid user check.   " >&2
   read -r validAdminUsers
   echo -e "[\033[96mQUESTION\033[0m] Enter all valid \033[31mNON\033[34m-ADMIN\033[0m users seperated by a space ONLY. Enter '' to skip valid user check.   " >&2
