@@ -39,6 +39,7 @@ fi
 
 echo "========== hardhat =========="
 warn "answer the forensics questions because this script will likely destroy the evidence"
+warn "MAKE SURE TO TAKE A SNAPSHOT ON VMWARE"
 if ! ask "forensics questions done?"; then
   exit 0
 fi
@@ -54,7 +55,7 @@ if ! command -v ufw > /dev/null; then
 fi
 
 if command -v ufw > /dev/null; then
-  if ufe status | -grep q "active"; then
+  if ufe status | grep -q "active"; then
     info "firewall is already on"
   elif ask "turn on firewall?"; then
     if ask "is ssh (sshd) a critical service?"; then
@@ -74,14 +75,50 @@ echo "----- package sources -----"
 # get the os
 source /etc/os-release
 
-if [[ $ID == debian ]]; then
-  if [[ $VERSION_CODENAME == bookworm ]]; then
-    file=/etc/apt/sources.list
-    parts="main contrib non-free non-free-firmware"
-    new_list="deb http://deb.debian.org/debian bookworm $parts
-    deb http://deb.debian.org/debian bookworm-updates $parts
-    deb http://security.debian.org/debian-security bookworm-security $parts"
-    elif [[ $ID == linuxmint &&]]
+file=""
+if [[ $ID == debian && $VERSION_CODENAME == bookworm ]]; then
+  file=/etc/apt/sources.list
+  parts="main contrib non-free non-free-firmware"
+  new_list="deb http://deb.debian.org/debian bookworm $parts
+  deb http://deb.debian.org/debian bookworm-updates $parts
+  deb http://security.debian.org/debian-security bookworm-security $parts"
+  elif [[ $ID == linuxmint && $VERSION_ID == 21* ]]; then
+    file=/etc/apt/sources.list.d/official-package-repositories.list
+    parts="main restricted universe multiverse"
+    new_list="deb http://packages.linuxmint.com $VERSION_CODENAME main upstream import backport
+    deb http://archive.ubuntu.com/ubuntu jammy $parts
+    deb http://archive.ubuntu.com/ubuntu jammy-updates $parts
+    deb http://archive.ubuntu.com/ubuntu jammy-backports $parts
+    deb http://security.ubuntu.com/ubuntu jammy-security $parts"
+  else
+    warn "not a supported OS ($PRETTY_NAME), skipping package sources"
+  fi
+
+  if [[ -n $file ]]; then
+    info "package sources right now:"
+    grep -rhv '^#' /etc/apt/sources.list /etc/apt/sources.list.d 2>/dev/null | grep -v '^$'
+
+    if ask "replace $file with the normal $PRETTY_NAME sources?"; then
+      # back up so we can undo if needed
+      mkdir -p /root/hardhat-backup/
+      backup="/root/hardhat-backup/$(basename "$file")"
+      cp "$file" "$backup"
+
+      echo "$new_list" > "$file"
+
+      # make sure the sources actually work
+      if apt update; then
+        info "package sources replaced (old list in $backup)"
+      else
+        error "apt update failed, putting old sources back"
+        cp "$backup" "$file"
+      fi
+
+      warn "other package sources:"
+      ls /etc/apt/sources.list.d
+    fi
+  fi
+
 
 # --- updates
 echo
