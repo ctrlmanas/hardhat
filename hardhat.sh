@@ -68,6 +68,21 @@ if command -v ufw > /dev/null; then
   fi
 fi
 
+# --- package sources
+echo
+echo "----- package sources -----"
+# get the os
+source /etc/os-release
+
+if [[ $ID == debian ]]; then
+  if [[ $VERSION_CODENAME == bookworm ]]; then
+    file=/etc/apt/sources.list
+    parts="main contrib non-free non-free-firmware"
+    new_list="deb http://deb.debian.org/debian bookworm $parts
+    deb http://deb.debian.org/debian bookworm-updates $parts
+    deb http://security.debian.org/debian-security bookworm-security $parts"
+    elif [[ $ID == linuxmint &&]]
+
 # --- updates
 echo
 echo "----- updates -----"
@@ -79,3 +94,4 @@ fi
 
 echo
 info "done!"
+
