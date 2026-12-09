@@ -233,7 +233,6 @@ checkUserAccountValidity2(){
   read -r validRegularUsers
   #create foundAdminUsers and foundRegularUsers lists
   local user
-  #for user in $allFoundUsers ; do
   while read -r user ; do
     if id $user | grep "27(sudo)" ; then 
       $debug && notify "User $user is currently an admin! They are in group 27(sudo)."
@@ -248,7 +247,6 @@ checkUserAccountValidity2(){
 
   #check that all valid admins exist where they should be
   local adminUser #one item out of $validAdminUsers
-  #for adminUser in $validAdminUsers ; do
   while read -r -d ' ' adminUser ; do
     if isSubInStr "$adminUser" "$foundRegularUsers" ; then
       $debug && notify "Admin $adminUser was not admined in the system! Fixing now!"
@@ -263,7 +261,7 @@ checkUserAccountValidity2(){
 
   #check that all valid users exist where they should be
   local regularUser
-  #for regularUser in $validRegularUsers ; do 
+
   while read -r -d ' ' regularUser ; do
     if isSubInStr "$regularUser" "$foundAdminUsers" ; then
       $debug && notify "User $regularUser WAS admined in the system! Fixing now!"
@@ -282,7 +280,6 @@ checkUserAccountValidity2(){
   done <<< "$validRegularUsers"
 
   #finally, check that all found users are valid
-  #for user in $allFoundUsers ; do
   while read -r -d ' ' user ; do
     if isSubInStr "$user" "$allValidUsers" ; then
       $debug && good "User $user is valid!"
