@@ -130,4 +130,5 @@ if ask "install updates now?"; then
 fi
 
 echo
-info "done!"X
+info "done!"
+
