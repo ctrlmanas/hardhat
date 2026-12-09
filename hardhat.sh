@@ -1,39 +1,41 @@
 #!/bin/bash
-# Hard Hat - hardening script for ubuntu/debian
+#!/bin/bash
 
+safeMode=true #safe mode ensures that no actual harm is done to the system
+forceSafeMode=false #set to true if user passes -s to the program
 quiet=false
+debug=false
+MAINFOLDER=$(pwd)
 
-# --- colors
-RED='\e[31m'
-GREEN='\e[32m'
-YELLOW='\e[33m'
-RESET='\e[0m'
 
-# --- helpers
-info() {
-  if [[ $# -lt 1 ]] ; then
-    warn "Undefined note called!!"
-  fi
-  ! $quiet && echo -e "[\033[35mNOTE\033[0m] $1" >&2
-}
-
-warn() {
+error(){
   if [ $# -lt 1 ] ; then
-    warn "Undefined warning called!!"
-  fi
-  echo -e "[\033[93mWARN\033[0m] $1" >&2
-}
-
-error() {
-   if [ $# -lt 1 ] ; then
     error "Unspecified Error!"
+    return 0
   fi
   echo -e "\033[31m[ERROR]\033[0m $1" >&2
+  return 0
 }
 
-# --- ask
+warn(){
+  if [ $# -lt 1 ] ; then
+    warn "Undefined warning called!!"
+    return 0
+  fi
+  echo -e "[\033[93mWARN\033[0m] $1" >&2
+  return 0
+}
 
-ask() {
+notify(){
+  if [[ $# -lt 1 ]] ; then
+    warn "Undefined note called!!"
+    return 0
+  fi
+  ! $quiet && echo -e "[\033[35mNOTE\033[0m] $1" >&2
+  return 0
+}
+
+askYN(){
   local resp=" "
   while [ "$resp" != "y" ] && [ "$resp" != "n" ] ; do
     echo -e -n "[\033[96mQUESTION\033[0m] $1 [Y/n] " >&2
@@ -46,57 +48,256 @@ ask() {
   fi
 }
 
-# --- start
-if [[ $EUID -ne 0 ]]; then
-  error "run with sudo: sudo bash hardhat.sh"
-  exit 1
-fi
-
-echo "========== hardhat =========="
-warn "answer the forensics questions because this script will likely destroy the evidence"
-warn "MAKE SURE TO TAKE A SNAPSHOT ON VMWARE"
-if ! ask "forensics questions done?"; then
+getHelp(){
+  #if [ $# -ge 1 ] ; then
+  #   : #TODO MAKE SPECIFIC HELP FUNCTIONS
+  #else
+    
+  if ! cat "$MAINFOLDER/help.txt" ; then
+    warn "Help text file does not exist! Try recloning/syncing the repo."
+    exit 1
+  fi
   exit 0
-fi
+ #fi
+}
 
-# --- firewall
-echo
-echo "----- firewall -----"
-if ! command -v ufw > /dev/null; then
-  warn "ufw is not installed"
-  if ask "install ufw?"; then
-    apt install -y ufw
-  fi
-fi
+#Input "$@" to get all perrams. Will process script parameter denoted with '-'
+processFlags(){
+  while getopts "hqsd" op; do
+    case $op in
+      h)
+        getHelp
+      ;;
+      q)
+        warn "quiet mode enabled. All NOTEs will be silenced, but WARNs will STILL APPEAR"
+        quiet=true
+      ;;
+      s)
+        notify "Enabling safeMode! No system changes will be made!"
+        [ "$EUID" -eq 0 ] && warn "Running is safemode despite being in ROOT is NOT advised!"
+        safeMode=true
+        forceSafeMode=true
+      ;;
+      d)
+        debug=true
+      ;;
+      *)
+        warn "Invalid option/flag! Please run '-h' for help!"
+      ;;
+    esac
+  done
+  return 0
+}
 
-if command -v ufw > /dev/null; then
-  if ufe status | grep -q "active"; then
-    info "firewall is already on"
-  elif ask "turn on firewall?"; then
-    if ask "is ssh (sshd) a critical service?"; then
-      ufw allow ssh
-      info "allowed ssh through the firewall"
+#returns 0 if $1 appears in $2 AS A WORD, else return 1
+isSubInStr(){
+  local check
+  for check in $2 ; do
+    if [ "$1" == "$check" ] ; then
+      return 0
     fi
-    ufw default deny incoming
-    ufw default allow outgoing
-    ufw --force enable
-    info "firewall is on"
+  done
+  return 1
+}
+
+#----------actuall script stuff beyond this line-----------
+#checks if a the script should run in safe mode
+checkDistroRules(){
+  source /etc/os-release
+
+  notify "OS detected: $ID"
+  if [[ $ID == debian && $VERSION_CODENAME == bookworm ]] ; then
+    ! $forceSafeMode && safeMode=false
+  elif  [[ $ID == linuxmint && $VERSION_ID == 21* ]] ; then 
+    ! $forceSafeMode && safeMode=false 
+    
+  else
+    safeMode=true
+    notify "Distro: $PRETTY_NAME is not officially supported! Safemode is ON!"
+    if ! $forceSafeMode ; then
+     ! askYN "Do you want to STAY ON safeMode?"  && notify "switching to safeMode = false!" && safeMode=false
+    fi
+    return 0
+    
   fi
-fi
+  #if distro isnt supported then the function will have already returned, so we'll just ask this here to avoid boilerplate code
+  if ! $forceSafeMode ; then
+    if askYN "Safe mode is set to FALSE by default for $ID. Is this an OK selection?" ; then
+      notify "Safe mode is set to FALSE"
+      safeMode=false
+    else
+      notify "Changing safe mode to TRUE"
+      safeMode=true
+    fi
+  else 
+    notify "forceSafeMode is on!"
+  fi
+}
 
-# --- package sources
-echo
-echo "----- package sources -----"
-# get the os
-source /etc/os-release
+createSystemRestorePoint(){
+  :
+}
 
-file=""
-if [[ $ID == debian && $VERSION_CODENAME == bookworm ]]; then
-  file=/etc/apt/sources.list
-  parts="main contrib non-free non-free-firmware"
-  new_list="deb http://deb.debian.org/debian bookworm $parts
-  deb http://deb.debian.org/debian bookworm-updates $parts
-  deb http://security.debian.org/debian-security bookworm-security $parts"
+restoreFromRestorePoint(){
+  :
+}
+
+#sends every user of UID >= 1000 to stdout, each on a new line. No inputs
+getUserAccountInformation(){
+  local line
+  local output
+  output="$(awk -F':' '{if($3 >= 1000 && $1 != "nobody") print $0}' /etc/passwd)"
+  while read -r line; do
+    ($debug) && echo -e "Found registered user: $output" >&2
+    echo "$line"
+    #printf "$line"
+  done <<<"$output"
+}
+
+#$1 is list of found users in system $2 should be list of approved users
+#Exit code "2" means that the user opted out of account validity checking.
+#echos list of invalid users
+checkUserAccountValidity(){
+  local line
+  local validUsers
+  local foundUserData
+  foundUserData="$(awk -F':' '{print $1}' <<< "$1")"
+  IFS=$OLDDIFS
+  echo -e "[\033[96mQUESTION\033[0m] Enter all valid \033[34mADMIN\033[0m users seperated by a space ONLY. Enter '' to skip valid user check.   " >&2
+  read -ra validUsers
+  if [ "${validUsers[*]}" = "" ] ; then
+    notify "Users has requested no checking for valid users!"
+    return 2 #the user didn't want to check for account validity. So we are going to skip it.
+  fi
+  ($debug) && echo "Valid users: ${validUsers[*]}" >&2 && echo -e "\n $1" >&2
+  while read -r username ; do
+    
+    if grep -q "$username" <<<"${validUsers[*]}" ; then
+      echo -e "[\033[32mVALID\033[0m] $username" >&2
+
+    else 
+      echo -e "[\033[31mINVALID\033[0m] $username" >&2
+      echo "$username"
+    fi
+  done <<< "$foundUserData"
+}
+
+#$1 should be the username of the user that you want to admin. No output
+reAdminUser(){
+  sudo adduser "$1" sudo
+}
+
+#$1 should be the username of the user that you want to un-admin. No output
+unAdminUser(){
+  sudo deluser "$1" sudo
+}
+
+
+#TODO finish if alt script isnt everything that we need
+checkUserAccountValidity2(){
+  local validAdminUsers
+  local validRegularUsers #between valid regular and admin users, there should be all valid users.
+  local allValidUsers #combinations of validAdminUsers and validRegularUsers
+  local foundUsers #users that where found to be ON the system ALREADY
+  local usersToDelete #all users that are to be deleted
+  local usersToUnadmin #users that shouldn't have admin perms but do anyways some how
+  local usersToReadmin #users that SHOULD have admin, but dont for whatever reason
+  foundUsers="$(awk -F':' '{print $1}' <<< "$1")" #Baisically gets the info from psswd that was passed to $1, and makes it only usernames
+  echo -e "[\033[96mQUESTION\033[0m] Enter all valid \033[34mADMIN\033[0m users seperated by a space ONLY. Enter '' to skip valid user check.   " >&2
+  read -ra validAdminUsers
+  echo -e "[\033[96mQUESTION\033[0m] Enter all valid \033[31mNON\033[34m-ADMIN\033[0m users seperated by a space ONLY. Enter '' to skip valid user check.   " >&2
+  read -ra validRegularUsers
+  allValidUsers="${validAdminUsers} ${validRegularUsers}"
+  local validUser #for the for loop only
+  #for validUser in $validAdminUsers ; do
+    #if [[ isSubInStr "$validUser" "$allUsers" && isSubInStr ]]; then
+    #  :
+    #fi
+  #done
+}
+
+
+#Takes a list of invalid users through $1, and deletes them uppon scrip caller's consent. No outputs
+removeUsers(){
+   #uncomment if needed
+   #IFS=$OLDDIFS
+   if [ $safeMode = true ] ; then
+     warn "Safe mode enabled; no actual account deletion will occur!"
+     return 2
+   fi
+   
+   invalidUsersArr=("$1")
+   echo "------------------------------------------" >&2
+   IFS=$OLDDIFS
+   if askYN "Proceed with deleting users? \n{\n \033[31m${invalidUsersArr[*]}\033[0m\n}\n" ; then
+    notify "Proceding with User deletion!"
+   else
+    notify "Abborting User Deletion!"
+    return 2
+   fi
+   for user in "${invalidUsersArr[@]}" ; do
+     echo "Deleting user: $user" >&2
+     deluser user
+   done
+   return 0
+}
+
+changePasswords(){
+  userAccounts="$1"
+  local account
+  while read -r -d ' ' account ; do
+    #sudo passwd $account
+    :
+  done <<< "$userAccounts"
+
+}
+
+
+checkAndResolveFirewall(){
+  if $safeMode ; then
+    notify "safeMode is enabled, skipping checkAndResolveFirewall!"
+    return 2
+  fi
+  echo "----- firewall -----" >&2
+  if ! command -v ufw > /dev/null; then
+    warn "ufw is not installed"
+    if askYN "install ufw?"; then
+      apt install -y ufw
+    fi
+  fi
+
+  if command -v ufw > /dev/null; then
+    if ufe status | grep -q "active"; then
+      notify "firewall is already on"
+    elif askYN "turn on firewall?"; then
+      if askYN "is ssh (sshd) a critical service?"; then
+        ufw allow ssh
+        notify "allowed ssh through the firewall"
+      fi
+      ufw default deny incoming
+      ufw default allow outgoing
+      ufw --force enable
+      notify "firewall is on"
+    fi
+  fi
+
+}
+
+syncPackageSources(){
+  if $safeMode ; then
+    notify "safeMode is set to true! Skipping package sources!"
+    return 2
+  fi
+  # get the os
+  source /etc/os-release
+  
+  file=""
+  if [[ $ID == debian && $VERSION_CODENAME == bookworm ]]; then
+    file=/etc/apt/sources.list
+    parts="main contrib non-free non-free-firmware"
+    new_list="deb http://deb.debian.org/debian bookworm $parts
+    deb http://deb.debian.org/debian bookworm-updates $parts
+    deb http://security.debian.org/debian-security bookworm-security $parts"
   elif [[ $ID == linuxmint && $VERSION_ID == 21* ]]; then
     file=/etc/apt/sources.list.d/official-package-repositories.list
     parts="main restricted universe multiverse"
@@ -107,10 +308,11 @@ if [[ $ID == debian && $VERSION_CODENAME == bookworm ]]; then
     deb http://security.ubuntu.com/ubuntu jammy-security $parts"
   else
     warn "not a supported OS ($PRETTY_NAME), skipping package sources"
+    return 1
   fi
 
   if [[ -n $file ]]; then
-    info "package sources right now:"
+    notify "package sources right now:"
     grep -rhv '^#' /etc/apt/sources.list /etc/apt/sources.list.d 2>/dev/null | grep -v '^$'
 
     if ask "replace $file with the normal $PRETTY_NAME sources?"; then
@@ -124,26 +326,62 @@ if [[ $ID == debian && $VERSION_CODENAME == bookworm ]]; then
       # make sure the sources actually work
       if apt update; then
         info "package sources replaced (old list in $backup)"
+        warn "other package sources:"
+        ls /etc/apt/sources.list.d
+        return 0
       else
-        error "apt update failed, putting old sources back"
         cp "$backup" "$file"
+        error "apt update failed, old sources restored!"
+        warn "other package sources:"
+        ls /etc/apt/sources.list.d
+        return 1
       fi
 
-      warn "other package sources:"
-      ls /etc/apt/sources.list.d
+      
+
     fi
   fi
 
+}
 
-# --- updates
-echo
-echo "----- updates -----"
-if ask "install updates now?"; then
+updates(){
+  if askYN "Install updates now?"; then
   apt update
   apt upgrade -y
-  info "updates installed"
-fi
+  notify "updates installed"
+  fi
+}
 
-echo
-info "done!"
+#main function, this should always be the last line of the file, and be called with '$ main "$@"'. No outputs
+main(){
+  processFlags "$@"
+  [ "$EUID" -ne 0 ] && notify "Program is \033[31mnot\033[0m being run as root. Expect many things such as user deletion and password management to not work!"
+  
+  checkDistroRules
+  
+  
+  
+  local foundUserAccounts
+  foundUserAccounts="$(getUserAccountInformation)"
+  local unauthorizedUsers
+  unauthorizedUsers="$(checkUserAccountValidity2 "$foundUserAccounts")"
+  #notify "Found UNAUTHORIZED users:"
+  #echo "$unauthorizedUsers"
+  if [ "$?" -ne 2 ] ; then #this'd be 2 if checkUserAccountValidity failed bc user abstained from validity check
+    removeUsers "$unauthorizedUsers"
+  fi
 
+  checkAndResolveFirewall
+
+  syncPackageSources
+
+  updates
+
+  notify "Done!!"
+  exit 0
+}
+
+
+
+
+main "$@"
