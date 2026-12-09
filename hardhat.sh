@@ -68,3 +68,14 @@ if command -v ufw > /dev/null; then
   fi
 fi
 
+# --- updates
+echo
+echo "----- updates -----"
+if ask "install updates now?"; then
+  apt update
+  apt upgrade -y
+  info "updates installed"
+fi
+
+echo
+info "done!"
