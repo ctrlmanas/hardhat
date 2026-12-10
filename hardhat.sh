@@ -4,6 +4,8 @@
 quiet=false
 debug=false
 MAINFOLDER=$(dirname "$0") # folder the script is in, so help.txt is found from anywhere
+restoreDir=/root/hardhat-backup/restore-points # stored here restore points
+restoreMode=false # set to true if user does -r
 
 # ----- helpers
 error(){
@@ -66,17 +68,20 @@ getHelp(){
 
 # input "$@" to get all params; will process script parameters denoted with '-'
 processFlags(){
-  while getopts "hqd" op; do
+  while getopts "hqdr" op; do
     case $op in
       h)
         getHelp
       ;;
       q)
-        warn "quiet mode enabled. all notes will be silenced, but warns will still appear"
+        warn "quiet mode enabled; all notes will be silenced, but warns will still appear"
         quiet=true
       ;;
       d)
         debug=true
+      ;;
+      r)
+        restoreMode=ture
       ;;
       *)
         warn "invalid option/flag! please run '-h' for help!"
@@ -104,14 +109,80 @@ checkDistro(){
 }
 
 # ----- restore points
-#TODO
+# saves a copy of all the /etc
 createSystemRestorePoint(){
-  :
+  echo "========== restore point =========="
+  local point
+  point="$restoreDir/$(date +%Y-%m-%d_%H-%M-%S)"
+  mkdir -p "$point"
+  chmod 700 "$restoreDir" # it has password hashes; so root only
+
+  tar -czf "$point/etc.tar.gz" -C / etc 2>/dev/null
+  if [ $? -le 1 ] ; then
+    dpkg --get-selections > "$point/packages.txt"
+    notify "restore point saved: $point"
+    notify "to go back to this point later: sudo bash $0 -r"
+  else
+    error "could not make a restore point"
+    if ! askYN "keep going without one?" ; then
+      exit 1
+    fi
+  fi
 }
 
-#TODO
+# lists the restore points and puts /etc back to how it was
 restoreFromRestorePoint(){
-  :
+  echo "========== restore ==========" >&2
+  local points=()
+  local choice point i
+  mapfile -t points < <(ls -1d "$restoreDir"/*/ 2>/dev/null)
+  if [ ${#points[@]} -eq 0 ] ; then
+    warn "there are no restore points in $restoreDir"
+    return 1
+  fi
+
+  notify "restire points (oldest first):"
+  for i in "${!points[@]}" ; do
+    echo " $((i + 1))) $(basename "${points[$i]}")" >&2
+  done
+  read -rp "which one? (num, enter = cancel) " choice
+  if ! [[ $choice =~ ^[0-9+$ ]] || (( choice < 1 || choice > ${#points[@]} )) ; then
+    notify "cancelled"
+    return 1
+  fi
+  point=${points[$((choice - 1))]%/}
+  warn "this puts ALL of the /etc back to how it was at $(basename "$point"):"
+  warn "67 idk bro hi rohit"
+  if ! askYN "restore it?" ; then
+    notify "cancelled"
+    return 1
+  fi
+
+  # save how things are now first, so restore can be undone
+  createSystemRestorePoint
+
+  if tar -xzf "$point/etc.tar.gz" -C / ; then
+    notify "/etc is back to how it was at $(basename "$point")"
+  else
+    error "something went wrong"
+    return 1
+  fi
+
+  local added
+  added=$(LC_ALL=C comm -13 <(tar --quoting-style=literal -tzf "$point/etc.tar.gz" | sed 's|/$||' | LC_ALL=C sort) <(find /etc | sed 's|^/||' | LC_ALL=C sort))
+  if [ -n "$added" ] ; then
+    warn "these files were added after restore point delete them by hand if u need to: "
+    echo "$added" | sed 's|^| /|' >&2
+  fi
+
+  # programs can't be put back from a copy of /etc
+  local packages
+  packages=$(diff "$point/packages.txt" <(dpkg --get-selections) | grep '^[<>]' | sed 's/^</ removed since then:/; s/^>/ installed since then:/')
+  if [ -n "$packages" ] ; then
+    warn "programs that changed since the restore point (use apt)"
+    echo "$packages" >&2
+  fi
+  warn "restart to make sure everything worked"
 }
 
 # ----- users
@@ -332,7 +403,13 @@ main(){
     exit 1
   fi
 
+  if $restoreMode ; then
+    restoreFromRestorePoint
+    exit 0
+  fi
+
   checkDistro
+  createSystemRestorePoint
 
   checkUsers
   checkAndResolveFirewall
