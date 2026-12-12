@@ -81,7 +81,7 @@ processFlags(){
         debug=true
       ;;
       r)
-        restoreMode=ture
+        restoreMode=true
       ;;
       *)
         warn "invalid option/flag! please run '-h' for help!"
@@ -146,7 +146,7 @@ restoreFromRestorePoint(){
     echo " $((i + 1))) $(basename "${points[$i]}")" >&2
   done
   read -rp "which one? (num, enter = cancel) " choice
-  if ! [[ $choice =~ ^[0-9+$ ]] || (( choice < 1 || choice > ${#points[@]} )) ; then
+  if ! [[ $choice =~ ^[0-9]+$ ]] || (( choice < 1 || choice > ${#points[@]} )) ; then
     notify "cancelled"
     return 1
   fi

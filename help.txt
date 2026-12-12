@@ -1,0 +1,21 @@
+Hard Hat - CyberPatriot hardening script for Debian 12 and Linux Mint 21
+
+Usage: sudo bash hardhat.sh [options]
+
+Options:
+  -h    Show this help
+  -q    Quiet: hide notes, still show warnings and questions
+  -d    Debug: print extra details
+  -r    Restore: put /etc back to a restore point from an earlier run
+
+What it does (asks before every change):
+  1. Saves a restore point (a copy of all of /etc)
+  2. Users: paste the README's Authorized Administrators and Authorized
+     Users list, then press Enter and Ctrl+D. Removes users not in it,
+     creates missing ones, fixes who is in the sudo group
+  3. Firewall: installs and turns on ufw
+  4. Package sources: puts back the official Debian 12 / Mint 21 sources
+  5. Updates: apt update and upgrade
+
+Answer the forensics questions before running it.
+Backups and restore points: /root/hardhat-backup
