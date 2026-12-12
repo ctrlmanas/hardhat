@@ -158,7 +158,7 @@ restoreFromRestorePoint(){
     return 1
   fi
 
-  # save how things are now first, so restore can be undone
+  # save how things are now first, so restore can be undone yay
   createSystemRestorePoint
 
   if tar -xzf "$point/etc.tar.gz" -C / ; then
